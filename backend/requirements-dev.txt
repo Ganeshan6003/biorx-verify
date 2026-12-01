@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+aiosqlite
+alembic
+pydantic-settings
+python-jose[cryptography]
+passlib[argon2]
+python-multipart
+numpy
+slowapi
+cryptography
+python-dotenv
+httpx
+argon2-cffi
+pytest
+pytest-asyncio

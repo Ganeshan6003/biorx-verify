@@ -1,0 +1,57 @@
+# ── Secrets & environment ──────────────────────────────────────
+.env
+.env.local
+.env.production
+.env.*.local
+backend/.env
+
+# ── Python runtime ─────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# ── SQLite dev database & biometric key ────────────────────────
+backend/*.db
+backend/*.db-shm
+backend/*.db-wal
+backend/.dev_biometric_key
+
+# ── Node / Next.js ─────────────────────────────────────────────
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+
+# ── Test artifacts ─────────────────────────────────────────────
+backend/test_*.py
+backend/test_*.log
+
+# ── Docker volumes ─────────────────────────────────────────────
+postgres_data/
+
+# ── Logs ───────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+
+# ── OS ─────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE ────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+
+# ── Keys / Certificates ────────────────────────────────────────
+*.key
+*.pem
+*.p12
+*.pfx
