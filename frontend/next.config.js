@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL ||
-  "https://biorx-verify-backend.onrender.com";
+  "https://biorx-verify.onrender.com";
 
 const nextConfig = {
   reactStrictMode: true,

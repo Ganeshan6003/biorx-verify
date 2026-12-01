@@ -6,7 +6,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://biorx-verify-backend.onrender.com/api/:path*"
+      "destination": "https://biorx-verify.onrender.com/api/:path*"
     }
   ]
 }
