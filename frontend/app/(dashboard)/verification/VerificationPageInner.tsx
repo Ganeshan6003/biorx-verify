@@ -135,8 +135,8 @@ export default function VerificationPageInner() {
 
   /* - Three-way verification - */
   const runVerification = async () => {
-    if (!patient || !selectedRxId || !scannedBarcode || !secondIdentifier) {
-      setError("All fields are required.");
+    if (!patient || !selectedRxId || !secondIdentifier) {
+      setError("Patient, second identifier and prescription are required.");
       return;
     }
     setVerifying(true);
@@ -144,7 +144,8 @@ export default function VerificationPageInner() {
     try {
       const res = await verificationApi.threeWay(
         patient.id, secondIdentifier, selectedRxId,
-        scannedBarcode, capturedBlob ?? undefined
+        "", // barcode empty - medication verified via prescription only
+        capturedBlob ?? undefined
       );
       setVerificationResult(res.data);
       setStep(5);
@@ -528,52 +529,77 @@ export default function VerificationPageInner() {
           </Card>
         )}
 
-        {/* =
-            STEP 4: Scan Medication
-        = */}
+        {/* STEP 4: Review & Verify */}
         {step === 4 && (
           <Card>
             <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2">
-              <Package className="h-5 w-5 text-blue-600" /> Step 4: Scan Medication Barcode
+              <ShieldCheck className="h-5 w-5 text-blue-600" /> Step 4: Review &amp; Run Verification
             </h3>
 
-            <Alert level="info" className="mb-4 text-xs">
-              A barcode identifies the medication product. The backend verifies it matches the prescription.
-            </Alert>
+            {/* Summary of what will be verified */}
+            <div className="rounded-xl bg-blue-50 border border-blue-100 p-4 mb-4 space-y-3">
+              <p className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Verification Summary</p>
 
-            <BarcodeScanner onScan={handleBarcodeScan} />
-
-            {scannedBarcode && (
-              <div className="mt-3 rounded-lg bg-green-50 border border-green-200 p-3 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-green-800">Barcode captured</p>
-                  <p className="text-xs font-mono text-green-700">{scannedBarcode}</p>
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => setScannedBarcode("")}>Clear</Button>
-              </div>
-            )}
-
-            {selectedRx && (
-              <div className="mt-3 rounded-lg bg-gray-50 border border-gray-200 p-3">
-                <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Expected</p>
-                {selectedRx.items.map((item) => (
-                  <p key={item.id} className="text-sm text-slate-700">
-                    {item.medication_name} - {item.strength} - {item.dosage} - {item.route}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* Patient */}
+                <div className="rounded-lg bg-white border border-blue-100 p-3">
+                  <p className="text-xs text-gray-400 mb-0.5">Patient</p>
+                  <p className="font-semibold text-slate-900 text-sm">
+                    {patient?.full_name.replace("[DEMO] ", "")}
                   </p>
-                ))}
+                  <p className="text-xs text-gray-500">{patient?.patient_id}</p>
+                  {faceResult && (
+                    <div className={`mt-1.5 flex items-center gap-1 text-xs font-medium ${
+                      faceResult.matched ? "text-green-700" : faceResult.not_enrolled ? "text-yellow-700" : "text-red-700"
+                    }`}>
+                      {faceResult.matched
+                        ? <><CheckCircle className="h-3.5 w-3.5" /> Face matched ({(faceResult.similarity_score * 100).toFixed(0)}%)</>
+                        : faceResult.not_enrolled
+                        ? <><AlertTriangle className="h-3.5 w-3.5" /> No biometric (ID only)</>
+                        : <><XCircle className="h-3.5 w-3.5" /> Face not matched</>
+                      }
+                    </div>
+                  )}
+                </div>
+
+                {/* Prescription */}
+                <div className="rounded-lg bg-white border border-blue-100 p-3">
+                  <p className="text-xs text-gray-400 mb-0.5">Prescription</p>
+                  {selectedRx && (
+                    <>
+                      <p className="font-semibold text-slate-900 text-sm font-mono">
+                        {selectedRx.prescription_number}
+                      </p>
+                      <p className="text-xs text-gray-500">{selectedRx.diagnosis ?? "No diagnosis"}</p>
+                      <div className="mt-1.5 space-y-0.5">
+                        {selectedRx.items.map((item) => (
+                          <p key={item.id} className="text-xs text-blue-700">
+                            {item.medication_name} {item.strength} — {item.frequency}
+                          </p>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-            )}
+
+              {/* Second identifier */}
+              <div className="rounded-lg bg-white border border-blue-100 p-3">
+                <p className="text-xs text-gray-400 mb-0.5">Second Identifier provided</p>
+                <p className="font-mono text-sm text-slate-700">{secondIdentifier}</p>
+              </div>
+            </div>
 
             <div className="mt-4 flex gap-3 flex-wrap">
               <Button variant="outline" onClick={() => setStep(3)}>← Back</Button>
               <Button
                 onClick={runVerification}
                 loading={verifying}
-                disabled={!scannedBarcode}
                 variant="success"
+                size="lg"
               >
-                <ShieldCheck className="h-4 w-4" />
-                Run Three-Way Verification
+                <ShieldCheck className="h-5 w-5" />
+                Run Verification
               </Button>
             </div>
           </Card>
@@ -670,8 +696,8 @@ export default function VerificationPageInner() {
                 }}>
                   Start Over
                 </Button>
-                <Button variant="outline" onClick={() => setStep(4)}>Retry Scan</Button>
                 <Button variant="outline" onClick={() => setStep(2)}>Retry Face</Button>
+                <Button variant="outline" onClick={() => setStep(3)}>Change Prescription</Button>
               </div>
             )}
           </div>

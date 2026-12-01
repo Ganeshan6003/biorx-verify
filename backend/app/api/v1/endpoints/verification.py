@@ -24,7 +24,7 @@ async def three_way_verification(
     patient_id: str = Form(...),
     second_identifier: str = Form(...),
     prescription_id: str = Form(...),
-    scanned_barcode: str = Form(...),
+    scanned_barcode: str = Form(""),   # optional — empty string skips barcode check
     image: Optional[UploadFile] = File(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_nurse),

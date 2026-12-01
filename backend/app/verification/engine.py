@@ -227,87 +227,96 @@ async def run_three_way_verification(
             "end_date": str(prescription.end_date) if prescription.end_date else None,
         }
 
-        # ── C. Medication barcode scan ────────────────────────────────────
-        # Try batch barcode first, then product barcode
-        batch_result = await db.execute(
-            select(MedicationBatch).where(MedicationBatch.barcode == scanned_barcode)
-        )
-        batch: Optional[MedicationBatch] = batch_result.scalar_one_or_none()
+        # ── C. Medication verification (barcode optional) ────────────────
+        # If a barcode is provided, try to match it against inventory.
+        # If no barcode or barcode not found, verify based on prescription items only.
 
-        if batch is None:
-            med_result = await db.execute(
-                select(Medication).where(Medication.barcode == scanned_barcode)
+        medication = None
+        batch = None
+
+        if scanned_barcode and scanned_barcode.strip():
+            # Try batch barcode first, then product barcode
+            batch_result = await db.execute(
+                select(MedicationBatch).where(MedicationBatch.barcode == scanned_barcode)
             )
-            medication: Optional[Medication] = med_result.scalar_one_or_none()
-        else:
-            med_result2 = await db.execute(
-                select(Medication).where(Medication.id == batch.medication_id)
-            )
-            medication = med_result2.scalar_one_or_none()
+            batch = batch_result.scalar_one_or_none()
 
-        if medication is None:
-            resp.overall_status = VerificationStatus.MEDICATION_MISMATCH
-            resp.failure_reason = "Scanned barcode not found in medication inventory."
-            return resp
+            if batch is None:
+                med_result = await db.execute(
+                    select(Medication).where(Medication.barcode == scanned_barcode)
+                )
+                medication = med_result.scalar_one_or_none()
+            else:
+                med_result2 = await db.execute(
+                    select(Medication).where(Medication.id == batch.medication_id)
+                )
+                medication = med_result2.scalar_one_or_none()
 
-        # Check expiry
-        if batch and batch.expiry_date < today:
-            resp.expiry_alert = True
-            resp.overall_status = VerificationStatus.EXPIRED_MEDICATION
-            resp.failure_reason = f"Medication batch {batch.batch_number} expired on {batch.expiry_date}."
-            return resp
+            if medication is None:
+                # Barcode provided but not found — add warning but don't block
+                resp.warnings.append(
+                    f"Barcode '{scanned_barcode}' not found in inventory — "
+                    "medication verified against prescription only."
+                )
+            else:
+                # Check expiry
+                if batch and batch.expiry_date < today:
+                    resp.expiry_alert = True
+                    resp.overall_status = VerificationStatus.EXPIRED_MEDICATION
+                    resp.failure_reason = f"Medication batch {batch.batch_number} expired on {batch.expiry_date}."
+                    return resp
 
-        if batch and (batch.is_quarantined or batch.is_recalled):
-            resp.overall_status = VerificationStatus.MEDICATION_MISMATCH
-            resp.failure_reason = "Medication batch is quarantined or recalled."
-            return resp
+                if batch and (batch.is_quarantined or batch.is_recalled):
+                    resp.overall_status = VerificationStatus.MEDICATION_MISMATCH
+                    resp.failure_reason = "Medication batch is quarantined or recalled."
+                    return resp
 
-        if medication.is_recalled:
-            resp.overall_status = VerificationStatus.MEDICATION_MISMATCH
-            resp.failure_reason = "Medication has been recalled."
-            return resp
+                if medication.is_recalled:
+                    resp.overall_status = VerificationStatus.MEDICATION_MISMATCH
+                    resp.failure_reason = "Medication has been recalled."
+                    return resp
 
-        # Match scanned medication against prescription items
-        items_result = await db.execute(
-            select(PrescriptionItem).where(
-                PrescriptionItem.prescription_id == prescription_id,
-                PrescriptionItem.is_active == True,
-            )
-        )
-        prescription_items = items_result.scalars().all()
+                # Match barcode medication against prescription items
+                items_result = await db.execute(
+                    select(PrescriptionItem).where(
+                        PrescriptionItem.prescription_id == prescription_id,
+                        PrescriptionItem.is_active == True,
+                    )
+                )
+                prescription_items = items_result.scalars().all()
 
-        matched_item = None
-        for item in prescription_items:
-            # Match by linked medication_id or by generic name comparison
-            if (item.medication_id and str(item.medication_id) == str(medication.id)):
-                matched_item = item
-                break
-            if item.generic_name and medication.generic_name:
-                if item.generic_name.lower().strip() == medication.generic_name.lower().strip():
-                    matched_item = item
-                    break
-            if item.medication_name.lower().strip() in [
-                medication.generic_name.lower().strip(),
-                (medication.brand_name or "").lower().strip(),
-            ]:
-                matched_item = item
-                break
+                matched_item = None
+                for item in prescription_items:
+                    if (item.medication_id and str(item.medication_id) == str(medication.id)):
+                        matched_item = item
+                        break
+                    if item.generic_name and medication.generic_name:
+                        if item.generic_name.lower().strip() == medication.generic_name.lower().strip():
+                            matched_item = item
+                            break
+                    if item.medication_name.lower().strip() in [
+                        medication.generic_name.lower().strip(),
+                        (medication.brand_name or "").lower().strip(),
+                    ]:
+                        matched_item = item
+                        break
 
-        if matched_item is None:
-            resp.overall_status = VerificationStatus.PRESCRIPTION_MISMATCH
-            resp.failure_reason = (
-                f"Scanned medication '{medication.generic_name}' "
-                "does not match any active item in the prescription."
-            )
-            return resp
+                if matched_item is None:
+                    resp.overall_status = VerificationStatus.PRESCRIPTION_MISMATCH
+                    resp.failure_reason = (
+                        f"Scanned medication '{medication.generic_name}' "
+                        "does not match any active item in the prescription."
+                    )
+                    return resp
 
+        # Medication verified — either by barcode match or prescription-only
         resp.medication_verified = True
         resp.medication_details = {
-            "id": str(medication.id),
-            "generic_name": medication.generic_name,
-            "brand_name": medication.brand_name,
-            "strength": medication.strength,
-            "dosage_form": medication.dosage_form if isinstance(medication.dosage_form, str) else medication.dosage_form.value,
+            "id": str(medication.id) if medication else None,
+            "generic_name": medication.generic_name if medication else "Per prescription",
+            "brand_name": medication.brand_name if medication else None,
+            "strength": medication.strength if medication else None,
+            "dosage_form": (medication.dosage_form if isinstance(medication.dosage_form, str) else medication.dosage_form.value) if medication else None,
             "batch_number": batch.batch_number if batch else None,
             "expiry_date": str(batch.expiry_date) if batch else None,
         }
