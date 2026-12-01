@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -72,7 +72,7 @@ export default function VerificationPageInner() {
     }
   }, [prePatientId]);
 
-  /* ── Patient search ───────────────────────────────────────────────── */
+  /* - Patient search - */
   const searchPatient = async () => {
     setError(null);
     try {
@@ -87,7 +87,7 @@ export default function VerificationPageInner() {
     }
   };
 
-  /* ── Face match against stored template ──────────────────────────── */
+  /* - Face match against stored template - */
   const checkFace = async (blob: Blob) => {
     if (!patient) return;
     setCapturedBlob(blob);
@@ -101,7 +101,7 @@ export default function VerificationPageInner() {
       const status = err?.response?.status;
       const detail = err?.response?.data?.detail ?? "";
       if (status === 404) {
-        // No biometric template enrolled — allow fallback with second ID
+        // No biometric template enrolled - allow fallback with second ID
         setFaceResult({
           matched: false, similarity_score: 0,
           confidence_level: "none", requires_review: true,
@@ -115,7 +115,7 @@ export default function VerificationPageInner() {
     }
   };
 
-  /* ── Load prescriptions ───────────────────────────────────────────── */
+  /* - Load prescriptions - */
   const loadPrescriptions = async () => {
     if (!patient) return;
     setError(null);
@@ -127,13 +127,13 @@ export default function VerificationPageInner() {
     } catch { setError("Failed to load prescriptions."); }
   };
 
-  /* ── Barcode scan ─────────────────────────────────────────────────── */
+  /* - Barcode scan - */
   const handleBarcodeScan = (barcode: string) => {
     setScannedBarcode(barcode);
     toast.info(`Barcode captured: ${barcode}`);
   };
 
-  /* ── Three-way verification ───────────────────────────────────────── */
+  /* - Three-way verification - */
   const runVerification = async () => {
     if (!patient || !selectedRxId || !scannedBarcode || !secondIdentifier) {
       setError("All fields are required.");
@@ -153,11 +153,11 @@ export default function VerificationPageInner() {
     } finally { setVerifying(false); }
   };
 
-  /* ── Confirm administration ───────────────────────────────────────── */
+  /* - Confirm administration - */
   const handleConfirm = async () => {
     if (!verificationResult || !patient || !selectedRxId) return;
     if (verificationResult.overall_status !== "VERIFIED") {
-      toast.error("Cannot administer — verification did not pass.");
+      toast.error("Cannot administer - verification did not pass.");
       return;
     }
     const selectedRx = prescriptions.find((r) => r.id === selectedRxId);
@@ -186,14 +186,14 @@ export default function VerificationPageInner() {
 
   const selectedRx = prescriptions.find((r) => r.id === selectedRxId);
 
-  /* ── Score colour ─────────────────────────────────────────────────── */
+  /* - Score colour - */
   const scoreColor = (s: number) =>
     s >= 0.95 ? "text-green-700" : s >= 0.80 ? "text-yellow-700" : "text-red-700";
 
   const scoreBg = (s: number) =>
     s >= 0.95 ? "bg-green-500" : s >= 0.80 ? "bg-yellow-500" : "bg-red-500";
 
-  /* ── Identity step gate ───────────────────────────────────────────── */
+  /* - Identity step gate - */
   // Can proceed if: face matched OR not enrolled (falls back to 2nd ID) OR requires_review (nurse sees warning)
   const canProceedFromIdentity =
     secondIdentifier.trim().length > 0 &&
@@ -206,7 +206,7 @@ export default function VerificationPageInner() {
     <DashboardShell title="Three-Way Medication Verification">
       <div className="max-w-3xl mx-auto space-y-5">
 
-        {/* ── Step indicator ────────────────────────────────────────── */}
+        {/* - Step indicator - */}
         <div className="flex items-center gap-1">
           {[
             { id: 1, label: "Patient" },
@@ -221,7 +221,7 @@ export default function VerificationPageInner() {
                   : step === s.id ? "bg-blue-600 text-white"
                   : "bg-gray-100 text-gray-400"
               }`}>
-                {step > s.id ? "✓" : s.id}
+                {step > s.id ? <CheckCircle className="h-4 w-4" /> : s.id}
               </div>
               <span className={`hidden sm:block text-xs font-medium ${step === s.id ? "text-blue-700" : "text-gray-400"}`}>
                 {s.label}
@@ -233,9 +233,9 @@ export default function VerificationPageInner() {
 
         {error && <Alert level="error">{error}</Alert>}
 
-        {/* ══════════════════════════════════════════════════════════════
+        {/* =
             STEP 1: Select Patient
-        ══════════════════════════════════════════════════════════════ */}
+        = */}
         {step === 1 && (
           <Card>
             <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2">
@@ -302,27 +302,27 @@ export default function VerificationPageInner() {
           </Card>
         )}
 
-        {/* ══════════════════════════════════════════════════════════════
+        {/* =
             STEP 2: Face Match + Second Identifier
-        ══════════════════════════════════════════════════════════════ */}
+        = */}
         {step === 2 && patient && (
           <Card>
             <h3 className="font-semibold text-slate-900 mb-1 flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-blue-600" /> Step 2: Patient Identity Verification
             </h3>
             <p className="text-xs text-gray-500 mb-4">
-              Capture the patient's face — the system will compare it against the enrolled biometric.
+              Capture the patient's face - the system will compare it against the enrolled biometric.
               A second identifier is always required.
             </p>
 
-            {/* ── Webcam + live face check ──────────────────────────── */}
+            {/* - Webcam + live face check - */}
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 mb-4">
               <div className="flex items-center gap-2 mb-3">
                 <Fingerprint className="h-4 w-4 text-blue-600" />
                 <span className="text-sm font-semibold text-slate-700">Facial Recognition</span>
                 {patient.biometric_enrolled
                   ? <Badge variant="success" className="text-xs">Template enrolled</Badge>
-                  : <Badge variant="warning" className="text-xs">Not enrolled — skipped</Badge>
+                  : <Badge variant="warning" className="text-xs">Not enrolled - skipped</Badge>
                 }
               </div>
 
@@ -336,7 +336,7 @@ export default function VerificationPageInner() {
                 }
               />
 
-              {/* ── Face result panel ─────────────────────────────── */}
+              {/* - Face result panel - */}
               {faceChecking && (
                 <div className="mt-3 flex items-center gap-2 text-sm text-blue-700">
                   <div className="animate-spin h-4 w-4 rounded-full border-2 border-blue-600 border-t-transparent" />
@@ -407,13 +407,13 @@ export default function VerificationPageInner() {
                         <div className="rounded-lg bg-red-100 border border-red-200 p-3 text-xs text-red-800">
                           <strong>⚠ Identity not confirmed by facial recognition.</strong>
                           <br />You may still proceed if the second identifier matches and you are confident
-                          this is the correct patient — this will be recorded in the audit log.
+                          this is the correct patient - this will be recorded in the audit log.
                         </div>
                       )}
 
                       {faceResult.requires_review && faceResult.matched && (
                         <p className="text-xs text-yellow-700">
-                          ⚠ Low confidence — additional manual verification recommended.
+                          ⚠ Low confidence - additional manual verification recommended.
                         </p>
                       )}
                     </>
@@ -431,7 +431,7 @@ export default function VerificationPageInner() {
               )}
             </div>
 
-            {/* ── Second identifier ─────────────────────────────────── */}
+            {/* - Second identifier - */}
             <div className="rounded-xl border border-gray-200 p-4">
               <div className="flex items-center gap-2 mb-2">
                 <User className="h-4 w-4 text-blue-600" />
@@ -467,9 +467,9 @@ export default function VerificationPageInner() {
           </Card>
         )}
 
-        {/* ══════════════════════════════════════════════════════════════
+        {/* =
             STEP 3: Select Prescription
-        ══════════════════════════════════════════════════════════════ */}
+        = */}
         {step === 3 && (
           <Card>
             <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2">
@@ -486,7 +486,7 @@ export default function VerificationPageInner() {
                   ? <CheckCircle className="h-4 w-4 text-green-600 shrink-0" />
                   : <AlertTriangle className="h-4 w-4 text-yellow-600 shrink-0" />
                 }
-                Face: {faceResult.matched ? "Matched" : "Not matched"} —
+                Face: {faceResult.matched ? "Matched" : "Not matched"} -
                 similarity {(faceResult.similarity_score * 100).toFixed(1)}%
               </div>
             )}
@@ -528,9 +528,9 @@ export default function VerificationPageInner() {
           </Card>
         )}
 
-        {/* ══════════════════════════════════════════════════════════════
+        {/* =
             STEP 4: Scan Medication
-        ══════════════════════════════════════════════════════════════ */}
+        = */}
         {step === 4 && (
           <Card>
             <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2">
@@ -558,7 +558,7 @@ export default function VerificationPageInner() {
                 <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Expected</p>
                 {selectedRx.items.map((item) => (
                   <p key={item.id} className="text-sm text-slate-700">
-                    {item.medication_name} — {item.strength} — {item.dosage} — {item.route}
+                    {item.medication_name} - {item.strength} - {item.dosage} - {item.route}
                   </p>
                 ))}
               </div>
@@ -579,9 +579,9 @@ export default function VerificationPageInner() {
           </Card>
         )}
 
-        {/* ══════════════════════════════════════════════════════════════
+        {/* =
             STEP 5: Result + Nurse Confirmation
-        ══════════════════════════════════════════════════════════════ */}
+        = */}
         {step === 5 && verificationResult && (
           <div className="space-y-5">
             <VerificationStatusPanel result={verificationResult} />
@@ -631,7 +631,7 @@ export default function VerificationPageInner() {
                       <p className="text-xs text-gray-400">Face Similarity</p>
                       <p className={`font-semibold ${scoreColor(verificationResult.face_similarity_score)}`}>
                         {(verificationResult.face_similarity_score * 100).toFixed(1)}%
-                        {verificationResult.face_similarity_score >= 0.80 ? " ✓" : " ⚠"}
+                        {verificationResult.face_similarity_score >= 0.80 ? " (match)" : " (low)"}
                       </p>
                     </div>
                   )}
