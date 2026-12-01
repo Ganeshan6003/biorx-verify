@@ -1,18 +1,12 @@
 """
 DEMO / DEVELOPMENT ONLY — Mock Face Recognition Provider
-
-Uses a stable hash of the image bytes to generate a deterministic embedding.
-Same image = same embedding = cosine similarity 1.0 (match).
-Different image = different embedding = no match.
-
-No OpenCV required — works on any platform including Render free tier.
+No OpenCV required. Uses PIL + pure-Python math only.
 """
 
 import hashlib
 import logging
-from typing import Optional
-
-import numpy as np
+import math
+import random
 
 from app.biometric.interface import EmbeddingResult, FaceRecognitionProvider, MatchResult
 from app.core.config import get_settings
@@ -24,43 +18,34 @@ _DEMO_DIM = 128
 
 
 def _image_seed(image_bytes: bytes) -> int:
-    """
-    Derive a stable integer seed from image bytes.
-    Uses a coarse downsampled version for stability across minor JPEG re-encodings.
-    """
+    """Coarse stable seed from image bytes using PIL downscaling."""
     try:
         from PIL import Image
         import io
-
         img = Image.open(io.BytesIO(image_bytes)).convert("L")
-        # Resize to tiny 16x16 patch — stable across minor compression changes
-        small = img.resize((16, 16), Image.LANCZOS)
-        # Quantise to 8 grey levels
-        arr = np.array(small, dtype=np.uint8)
-        quantised = (arr // 32).astype(np.uint8)
-        digest = hashlib.md5(quantised.tobytes()).hexdigest()
-        return int(digest[:8], 16)
-    except Exception as e:
-        logger.debug(f"[DEMO] PIL seed fallback: {e}")
-        digest = hashlib.md5(image_bytes[:4096]).hexdigest()
-        return int(digest[:8], 16)
+        small = img.resize((16, 16))
+        pixels = list(small.getdata())
+        quantised = bytes([p // 32 for p in pixels])
+        return int(hashlib.md5(quantised).hexdigest()[:8], 16)
+    except Exception:
+        return int(hashlib.md5(image_bytes[:4096]).hexdigest()[:8], 16)
 
 
 def _make_unit_embedding(seed: int) -> list[float]:
-    rng = np.random.default_rng(seed=seed)
-    vec = rng.standard_normal(_DEMO_DIM).astype(np.float32)
-    norm = np.linalg.norm(vec)
-    if norm == 0:
-        vec[0] = 1.0
-        norm = 1.0
-    return (vec / norm).tolist()
+    rng = random.Random(seed)
+    vec = [rng.gauss(0, 1) for _ in range(_DEMO_DIM)]
+    norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+    return [x / norm for x in vec]
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a)) or 1.0
+    nb = math.sqrt(sum(x * x for x in b)) or 1.0
+    return max(-1.0, min(1.0, dot / (na * nb)))
 
 
 class MockFaceRecognitionProvider(FaceRecognitionProvider):
-    """
-    DEMO provider using PIL for stable face-region hash.
-    Same person (same face content) → same seed → same embedding → match.
-    """
 
     @property
     def model_name(self) -> str:
@@ -71,12 +56,9 @@ class MockFaceRecognitionProvider(FaceRecognitionProvider):
             raise RuntimeError("MockFaceRecognitionProvider only available in DEMO_MODE.")
         if len(image_bytes) < 1000:
             raise ValueError("[DEMO] Image too small.")
-
         seed = _image_seed(image_bytes)
-        embedding = _make_unit_embedding(seed)
-
         return EmbeddingResult(
-            embedding=embedding,
+            embedding=_make_unit_embedding(seed),
             quality_score=0.85,
             model_name=self.model_name,
             liveness_passed=True,
@@ -87,14 +69,7 @@ class MockFaceRecognitionProvider(FaceRecognitionProvider):
     async def compare_embeddings(
         self, probe: list[float], reference: list[float], threshold: float
     ) -> MatchResult:
-        a = np.array(probe, dtype=np.float32)
-        b = np.array(reference, dtype=np.float32)
-        na, nb = float(np.linalg.norm(a)), float(np.linalg.norm(b))
-        if na == 0 or nb == 0:
-            return MatchResult(matched=False, similarity_score=0.0, patient_id=None,
-                               confidence_level="none", requires_review=True,
-                               warnings=["Zero-norm embedding."])
-        score = float(np.clip(np.dot(a / na, b / nb), -1.0, 1.0))
+        score = _cosine(probe, reference)
         matched = score >= threshold
         confidence_level = (
             "high" if score >= 0.95 else
