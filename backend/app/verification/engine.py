@@ -321,7 +321,7 @@ async def run_three_way_verification(
             "expiry_date": str(batch.expiry_date) if batch else None,
         }
 
-        # ── D. Allergy check ─────────────────────────────────────────────
+        # ── D. Allergy check (only if medication identified) ─────────────
         allergy_result = await db.execute(
             select(PatientAllergy).where(
                 PatientAllergy.patient_id == patient_id,
@@ -330,22 +330,30 @@ async def run_three_way_verification(
         )
         allergies = allergy_result.scalars().all()
 
-        for allergy in allergies:
-            allergen_lower = allergy.allergen.lower()
-            if (
-                allergen_lower in medication.generic_name.lower()
-                or allergen_lower in (medication.brand_name or "").lower()
-            ):
-                resp.allergy_alert = True
-                resp.allergy_details.append({
-                    "allergen": allergy.allergen,
-                    "severity": allergy.severity.value,
-                    "reaction": allergy.reaction,
-                })
-                resp.warnings.append(
-                    f"ALLERGY ALERT: Patient has a recorded allergy to '{allergy.allergen}' "
-                    f"(severity: {allergy.severity if isinstance(allergy.severity, str) else allergy.severity.value})."
-                )
+        if medication and allergies:
+            for allergy in allergies:
+                allergen_lower = allergy.allergen.lower()
+                if (
+                    allergen_lower in medication.generic_name.lower()
+                    or allergen_lower in (medication.brand_name or "").lower()
+                ):
+                    resp.allergy_alert = True
+                    resp.allergy_details.append({
+                        "allergen": allergy.allergen,
+                        "severity": allergy.severity if isinstance(allergy.severity, str) else allergy.severity.value,
+                        "reaction": allergy.reaction,
+                    })
+                    resp.warnings.append(
+                        f"ALLERGY ALERT: Patient has a recorded allergy to '{allergy.allergen}' "
+                        f"(severity: {allergy.severity if isinstance(allergy.severity, str) else allergy.severity.value})."
+                    )
+        elif allergies:
+            # No specific medication identified — warn about all known drug allergies
+            allergen_names = [a.allergen for a in allergies]
+            resp.warnings.append(
+                f"Patient has known drug allergies: {', '.join(allergen_names)}. "
+                "Verify the prescribed medication does not conflict before administering."
+            )
 
         if resp.allergy_alert:
             resp.overall_status = VerificationStatus.ALLERGY_ALERT
@@ -353,27 +361,31 @@ async def run_three_way_verification(
             return resp
 
         # ── E. Duplicate administration check ────────────────────────────
-        duplicate_result = await db.execute(
-            select(MedicationAdministration).where(
-                MedicationAdministration.patient_id == patient_id,
-                MedicationAdministration.prescription_id == prescription_id,
-                MedicationAdministration.medication_id == medication.id,
-                MedicationAdministration.status == "administered",
-                # Check within the same calendar day
-                func.date(MedicationAdministration.administered_at) == today,
+        # Only check if we have a specific medication identified
+        if medication:
+            duplicate_result = await db.execute(
+                select(MedicationAdministration).where(
+                    MedicationAdministration.patient_id == patient_id,
+                    MedicationAdministration.prescription_id == prescription_id,
+                    MedicationAdministration.medication_id == medication.id,
+                    MedicationAdministration.status == "administered",
+                    func.date(MedicationAdministration.administered_at) == today,
+                )
             )
-        )
-        duplicate = duplicate_result.scalar_one_or_none()
+            duplicate = duplicate_result.scalar_one_or_none()
 
-        if duplicate:
-            resp.duplicate_alert = True
-            # For frequency >1/day this is a warning not necessarily a hard block
-            # For now, treat same-day same-medication as requiring review
-            resp.overall_status = VerificationStatus.DUPLICATE_ADMINISTRATION
-            resp.failure_reason = (
-                "Medication has already been administered to this patient today. "
-                "Verify administration schedule before proceeding."
-            )
+            if duplicate:
+                resp.duplicate_alert = True
+                resp.overall_status = VerificationStatus.DUPLICATE_ADMINISTRATION
+                resp.failure_reason = (
+                    "Medication has already been administered to this patient today. "
+                    "Verify administration schedule before proceeding."
+                )
+                resp.warnings.append(
+                    "Duplicate administration detected. "
+                    "Review administration schedule with prescribing physician."
+                )
+                return resp
             resp.warnings.append(
                 "Duplicate administration detected. "
                 "Review administration schedule with prescribing physician."
