@@ -18,34 +18,29 @@ limiter = Limiter(key_func=get_remote_address)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Auto-create tables in SQLite dev mode
-    if settings.DATABASE_URL.startswith("sqlite"):
-        await create_all_tables()
-        # Seed demo data if DB is empty
-        await _seed_if_empty()
+    await create_all_tables()
+    await _seed_if_empty()
     yield
 
 
 async def _seed_if_empty():
-    """Auto-seed demo data when running with SQLite."""
     from app.core.database import AsyncSessionLocal
     from sqlalchemy import select, func
     from app.models.user import User
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(func.count()).select_from(User))
-        count = result.scalar()
-        if count == 0:
-            try:
+        try:
+            result = await db.execute(select(func.count()).select_from(User))
+            if result.scalar() == 0:
                 from seed_data import seed
                 await seed(db)
-                print("\n✅ Demo data auto-seeded.\n")
-            except Exception as e:
-                print(f"⚠ Auto-seed failed (non-fatal): {e}")
+                print("[BioRx] Demo data seeded.")
+        except Exception as e:
+            print(f"[BioRx] Seed skipped: {e}")
 
 
 app = FastAPI(
     title="BioRx-Verify API",
-    description="AI-powered biometric prescription & patient verification. ⚠️ DEMO MODE.",
+    description="AI-powered biometric prescription & patient verification.",
     version="1.0.0",
     lifespan=lifespan,
     docs_url="/api/docs",
@@ -55,10 +50,11 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+# Allow all origins in demo mode so any deployed frontend can connect
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

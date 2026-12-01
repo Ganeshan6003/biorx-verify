@@ -18,11 +18,7 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <AuthProvider>
-          {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
-            <div className="demo-banner">
-              ⚠️ DEMO MODE — Simulated biometric data. Not for clinical use.
-            </div>
-          )}
+
           {children}
           <Toaster position="top-right" richColors />
         </AuthProvider>

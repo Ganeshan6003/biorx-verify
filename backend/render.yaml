@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: biorx-verify-backend
+    env: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite+aiosqlite:///./biorx_dev.db
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      - key: REFRESH_TOKEN_EXPIRE_DAYS
+        value: "7"
+      - key: DEMO_MODE
+        value: "true"
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: BIOMETRIC_ENCRYPTION_KEY
+        value: ""
+      - key: FACE_SIMILARITY_THRESHOLD
+        value: "0.80"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "100"
+      - key: LOGIN_RATE_LIMIT_PER_MINUTE
+        value: "20"
+      - key: API_PREFIX
+        value: /api/v1
+      - key: ALLOWED_ORIGINS
+        value: "*"

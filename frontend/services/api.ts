@@ -29,6 +29,7 @@ const api: AxiosInstance = axios.create({
   baseURL: BASE_URL,
   timeout: 30_000,
   headers: { "Content-Type": "application/json" },
+  withCredentials: false,
 });
 
 // Attach access token from cookie on every request
