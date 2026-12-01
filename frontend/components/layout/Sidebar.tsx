@@ -51,12 +51,6 @@ const NAV_ITEMS: NavItem[] = [
     roles: ["super_admin", "hospital_admin", "doctor", "nurse"],
   },
   {
-    label: "Medication Inventory",
-    href: "/dashboard/medications",
-    icon: <Package className="h-4 w-4" />,
-    roles: ["super_admin", "hospital_admin", "pharmacist"],
-  },
-  {
     label: "Biometric Verification",
     href: "/dashboard/biometric",
     icon: <Fingerprint className="h-4 w-4" />,
