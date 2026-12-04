@@ -14,7 +14,7 @@ from app.models.verification import VerificationSession
 from app.models.prescription import Prescription
 from app.models.user import User
 from app.schemas.verification import AdministrationConfirmRequest, NotAdministeredRequest
-from app.security.dependencies import get_current_user, require_nurse
+from app.security.dependencies import get_current_user, require_clinical_staff
 from app.audit.logger import audit
 
 router = APIRouter()
@@ -24,7 +24,7 @@ router = APIRouter()
 async def confirm_administration(
     body: AdministrationConfirmRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_nurse),
+    current_user: User = Depends(require_clinical_staff),
 ):
     """
     Record confirmed medication administration AFTER verification passes
@@ -107,7 +107,7 @@ async def confirm_administration(
 async def record_not_administered(
     body: NotAdministeredRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_nurse),
+    current_user: User = Depends(require_clinical_staff),
 ):
     """Record that medication was NOT administered with documented reason."""
     existing = await db.execute(

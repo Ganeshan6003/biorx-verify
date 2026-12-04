@@ -13,7 +13,7 @@ from app.models.patient import Patient, PatientConsent
 from app.models.user import User
 from app.biometric.encryption import encrypt_embedding, decrypt_embedding
 from app.biometric.provider_factory import get_face_provider
-from app.security.dependencies import get_current_user, require_admin
+from app.security.dependencies import get_current_user, require_admin, require_clinical_staff
 from app.audit.logger import audit
 
 router = APIRouter()
@@ -139,7 +139,7 @@ async def verify_biometric(
     patient_id: str = Form(...),
     image: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_clinical_staff),
 ):
     """
     Compare a live capture against a stored template.

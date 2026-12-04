@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.user import User
 from app.models.verification import VerificationSession, VerificationResult, VerificationStatus
-from app.security.dependencies import get_current_user, require_nurse
+from app.security.dependencies import get_current_user, require_clinical_staff
 from app.verification.engine import run_three_way_verification
 from app.audit.logger import audit
 from app.schemas.verification import VerificationResponse
@@ -27,7 +27,7 @@ async def three_way_verification(
     scanned_barcode: str = Form(""),   # optional — empty string skips barcode check
     image: Optional[UploadFile] = File(None),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_nurse),
+    current_user: User = Depends(require_clinical_staff),
 ):
     """
     Execute the three-way verification pipeline:
