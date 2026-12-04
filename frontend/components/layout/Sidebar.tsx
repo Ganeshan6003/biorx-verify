@@ -47,7 +47,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: "Find by Face",
-    href: "/dashboard/patients/face-search",
+    href: "/dashboard/face-search",
     icon: <Fingerprint className="h-4 w-4" />,
     roles: ["super_admin", "hospital_admin", "doctor", "nurse", "pharmacist"],
   },
