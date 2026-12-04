@@ -25,7 +25,7 @@ async def enroll_biometric(
     consent_confirmed: bool = Form(...),
     image: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_clinical_staff),
 ):
     """
     Enroll a patient's facial biometric.
@@ -320,7 +320,7 @@ async def search_by_face(
 async def revoke_biometric(
     patient_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_clinical_staff),
 ):
     result = await db.execute(
         select(BiometricTemplate).where(
