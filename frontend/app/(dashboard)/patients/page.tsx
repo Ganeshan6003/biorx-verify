@@ -64,6 +64,12 @@ export default function PatientsPage() {
               Scan QR
             </Button>
           </Link>
+          <Link href="/dashboard/patients/face-search">
+            <Button size="md" variant="outline">
+              <Fingerprint className="h-4 w-4" />
+              Find by Face
+            </Button>
+          </Link>
         </div>
 
         {/* Table */}

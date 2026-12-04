@@ -19,6 +19,7 @@ interface NavItem {
   roles: UserRole[];
 }
 
+// Sidebar nav version: 2
 const NAV_ITEMS: NavItem[] = [
   {
     label: "Dashboard",
