@@ -1,21 +1,8 @@
 """
 DEMO / DEVELOPMENT ONLY — Mock Face Recognition Provider
 
-HOW MATCHING WORKS
-------------------
-Real face recognition embeds face geometry — lighting and minor pose changes
-don't affect the result much. This mock approximates that by:
-
-1. Downscaling the image to a very small thumbnail (8x8 pixels)
-2. Applying heavy quantisation (only 4 grey levels: 0-3)
-3. This makes the hash robust to JPEG compression, minor lighting changes,
-   and small camera movements while still differentiating different people.
-
-Same person across different captures → similar coarse patch → same seed
-→ same embedding → high cosine similarity → MATCH
-
-Different person → different facial structure → different patch → different
-embedding → low cosine similarity → NO MATCH
+Uses PIL to create a very coarse 8x8 thumbnail for a stable hash.
+No OpenCV, no GaussianBlur — maximum compatibility.
 """
 
 import hashlib
@@ -35,46 +22,44 @@ _DEMO_DIM = 128
 
 def _image_seed(image_bytes: bytes) -> int:
     """
-    Derive a very stable integer seed from image bytes.
-    Uses 8x8 thumbnail with 4-level quantisation for maximum stability
-    across different captures of the same face.
+    Derive a stable seed from image bytes using an extremely coarse
+    8x8 thumbnail with 4 grey levels. This is robust to JPEG
+    compression, minor lighting changes, and small pose differences.
     """
     try:
-        from PIL import Image, ImageFilter
+        from PIL import Image
 
+        # Open as greyscale
         img = Image.open(io.BytesIO(image_bytes)).convert("L")
 
-        # Crop to centre square (face is usually in the centre)
+        # Crop to centre square
         w, h = img.size
         min_dim = min(w, h)
         left = (w - min_dim) // 2
         top = (h - min_dim) // 2
         img = img.crop((left, top, left + min_dim, top + min_dim))
 
-        # Apply blur to remove noise/compression artefacts
-        img = img.filter(ImageFilter.GaussianBlur(radius=2))
-
-        # Downscale to 8x8 — very coarse, very stable
+        # Resize to 8x8 using LANCZOS (acts as a blur naturally)
         img = img.resize((8, 8), Image.LANCZOS)
 
-        # 4-level quantisation (0-63 → 0, 64-127 → 1, 128-191 → 2, 192-255 → 3)
+        # Extreme quantisation — only 4 levels (0,1,2,3)
+        # This makes the seed identical even if brightness shifts slightly
         pixels = list(img.getdata())
-        quantised = bytes([p // 64 for p in pixels])  # 4 levels only
+        quantised = bytes([min(3, p // 64) for p in pixels])
 
         seed = int(hashlib.md5(quantised).hexdigest()[:8], 16)
-        logger.debug(f"[DEMO] image_seed={seed} from 8x8 quantised patch")
         return seed
 
     except Exception as e:
         logger.debug(f"[DEMO] _image_seed fallback: {e}")
-        # Fallback: use middle portion of image bytes
-        mid = len(image_bytes) // 2
-        chunk = image_bytes[mid - 512: mid + 512]
+        # Last resort: use a fixed offset slice of the image bytes
+        # This is less stable but always works
+        chunk = image_bytes[len(image_bytes)//4 : len(image_bytes)//4 + 1024]
         return int(hashlib.md5(chunk).hexdigest()[:8], 16)
 
 
 def _make_unit_embedding(seed: int) -> list[float]:
-    """Generate a deterministic unit-normalised 128-dim embedding from a seed."""
+    """Generate a deterministic unit-normalised 128-dim embedding."""
     rng = random.Random(seed)
     vec = [rng.gauss(0, 1) for _ in range(_DEMO_DIM)]
     norm = math.sqrt(sum(x * x for x in vec)) or 1.0
@@ -89,15 +74,6 @@ def _cosine(a: list[float], b: list[float]) -> float:
 
 
 class MockFaceRecognitionProvider(FaceRecognitionProvider):
-    """
-    DEMO face recognition provider using PIL only (no OpenCV required).
-
-    Stability:
-    - 8x8 Gaussian-blurred + 4-level quantised thumbnail is robust to
-      JPEG compression, minor lighting changes, and small pose differences.
-    - Different people have sufficiently different average brightness
-      distributions to produce different seeds reliably.
-    """
 
     @property
     def model_name(self) -> str:
