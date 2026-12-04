@@ -210,6 +210,112 @@ async def verify_biometric(
     }
 
 
+@router.post("/search-by-face")
+async def search_by_face(
+    image: UploadFile = File(...),
+    top_k: int = Form(3),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_clinical_staff),
+):
+    """
+    Search for a patient by comparing a live face capture against ALL
+    enrolled biometric templates.
+
+    Returns the top matching patients sorted by similarity score.
+    A second identifier must still be confirmed before any clinical action.
+    """
+    from app.core.config import get_settings
+    settings = get_settings()
+
+    image_bytes = await image.read()
+    if len(image_bytes) < 1000:
+        raise HTTPException(status_code=400, detail="Image too small or unreadable.")
+
+    provider = get_face_provider()
+
+    # Generate probe embedding
+    try:
+        probe = await provider.generate_embedding(image_bytes)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=f"Face processing failed: {e}")
+
+    if not probe.liveness_passed:
+        raise HTTPException(status_code=422, detail="Liveness check failed.")
+
+    # Load all active biometric templates
+    templates_result = await db.execute(
+        select(BiometricTemplate).where(
+            BiometricTemplate.is_active == True,
+            BiometricTemplate.revoked_at == None,
+        )
+    )
+    templates = templates_result.scalars().all()
+
+    if not templates:
+        return {"matches": [], "total_enrolled": 0, "message": "No patients have biometric templates enrolled."}
+
+    # Compare probe against each template
+    matches = []
+    for template in templates:
+        try:
+            stored = decrypt_embedding(template.embedding_encrypted)
+            match = await provider.compare_embeddings(
+                probe.embedding, stored, threshold=settings.FACE_SIMILARITY_THRESHOLD
+            )
+            if match.similarity_score > 0.3:  # Only include plausible matches
+                matches.append({
+                    "patient_id": str(template.patient_id),
+                    "similarity_score": match.similarity_score,
+                    "confidence_level": match.confidence_level,
+                    "matched": match.matched,
+                })
+        except Exception:
+            continue
+
+    # Sort by similarity score descending, take top_k
+    matches.sort(key=lambda x: x["similarity_score"], reverse=True)
+    top_matches = matches[:top_k]
+
+    # Enrich with patient details
+    enriched = []
+    for m in top_matches:
+        pat_result = await db.execute(
+            select(Patient).where(Patient.id == m["patient_id"])
+        )
+        patient = pat_result.scalar_one_or_none()
+        if patient:
+            enriched.append({
+                **m,
+                "patient_name": patient.full_name.replace("[DEMO] ", ""),
+                "patient_pid": patient.patient_id,
+                "medical_record_number": patient.medical_record_number,
+                "date_of_birth": str(patient.date_of_birth),
+                "blood_group": patient.blood_group,
+                "is_active": patient.is_active,
+            })
+
+    await audit(
+        db,
+        action="biometric.face_search",
+        outcome="success" if enriched else "no_match",
+        user_id=str(current_user.id),
+        user_role=current_user.role.value,
+        details={
+            "top_match_score": enriched[0]["similarity_score"] if enriched else 0,
+            "total_templates": len(templates),
+            "results_returned": len(enriched),
+        },
+    )
+    await db.commit()
+
+    return {
+        "matches": enriched,
+        "total_enrolled": len(templates),
+        "probe_warnings": probe.warnings,
+        "note": "Face search is assistive only. Always confirm with a second patient identifier.",
+    }
+
+
 @router.delete("/{patient_id}")
 async def revoke_biometric(
     patient_id: str,

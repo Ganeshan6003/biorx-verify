@@ -45,6 +45,12 @@ const NAV_ITEMS: NavItem[] = [
     roles: ["super_admin", "hospital_admin", "doctor", "nurse", "pharmacist"],
   },
   {
+    label: "Find by Face",
+    href: "/dashboard/patients/face-search",
+    icon: <Fingerprint className="h-4 w-4" />,
+    roles: ["super_admin", "hospital_admin", "doctor", "nurse", "pharmacist"],
+  },
+  {
     label: "Prescriptions",
     href: "/dashboard/prescriptions",
     icon: <FileText className="h-4 w-4" />,

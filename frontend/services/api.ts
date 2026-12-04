@@ -137,6 +137,15 @@ export const biometricApi = {
 
   revoke: (patientId: string) =>
     api.delete(`/biometrics/${patientId}`),
+
+  searchByFace: (imageBlob: Blob, topK = 3) => {
+    const form = new FormData();
+    form.append("image", imageBlob, "capture.jpg");
+    form.append("top_k", String(topK));
+    return api.post("/biometrics/search-by-face", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
 };
 
 // ─── Prescriptions ────────────────────────────────────────────────────────────
