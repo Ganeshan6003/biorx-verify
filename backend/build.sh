@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -e
+echo "Python version:"
 python --version
-pip install --upgrade "pip==24.0" "setuptools==69.5.1" "wheel==0.43.0"
+echo "Upgrading pip..."
+pip install --upgrade pip setuptools wheel
+echo "Installing requirements..."
 pip install -r requirements.txt --prefer-binary
+echo "Build complete."
