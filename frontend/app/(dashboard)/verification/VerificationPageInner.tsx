@@ -168,7 +168,6 @@ export default function VerificationPageInner() {
     // Use medication_id from verification result, or fall back to prescription item's medication_id
     const medicationId =
       (verificationResult.medication_details?.id as string) ||
-      selectedRx.items[0].medication_id ||
       "00000000-0000-0000-0000-000000000100"; // fallback to Amoxicillin demo
 
     try {
