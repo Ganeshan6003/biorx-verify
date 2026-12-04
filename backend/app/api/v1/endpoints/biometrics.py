@@ -71,17 +71,16 @@ async def enroll_biometric(
     encrypted = encrypt_embedding(embedding_result.embedding)
 
     # Revoke existing template if present
+    # Delete existing template if present (unique constraint on patient_id)
     existing = await db.execute(
         select(BiometricTemplate).where(
             BiometricTemplate.patient_id == patient_id,
-            BiometricTemplate.is_active == True,
         )
     )
     old_template = existing.scalar_one_or_none()
     if old_template:
-        old_template.is_active = False
-        old_template.revoked_at = datetime.now(timezone.utc)
-        db.add(old_template)
+        await db.delete(old_template)
+        await db.flush()  # ensure delete is committed before insert
 
     template = BiometricTemplate(
         id=uuid.uuid4(),
@@ -324,16 +323,13 @@ async def revoke_biometric(
     result = await db.execute(
         select(BiometricTemplate).where(
             BiometricTemplate.patient_id == patient_id,
-            BiometricTemplate.is_active == True,
         )
     )
     template = result.scalar_one_or_none()
     if not template:
-        raise HTTPException(status_code=404, detail="No active biometric template found.")
+        raise HTTPException(status_code=404, detail="No biometric template found.")
 
-    template.is_active = False
-    template.revoked_at = datetime.now(timezone.utc)
-    db.add(template)
+    await db.delete(template)
 
     # Update patient flag
     pat_result = await db.execute(select(Patient).where(Patient.id == patient_id))
