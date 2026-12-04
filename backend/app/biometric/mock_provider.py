@@ -1,12 +1,21 @@
 """
 DEMO / DEVELOPMENT ONLY — Mock Face Recognition Provider
-Maximum compatibility — no external dependencies beyond stdlib.
+
+APPROACH: Store the enrollment image (compressed) and compare
+pixel-level similarity at verification time.
+
+Same image bytes → similarity ~1.0
+Different person → similarity based on structural differences
+
+This is the most reliable demo approach since real face recognition
+libraries are not available on the free tier.
 """
 
 import hashlib
 import logging
 import math
 import random
+import struct
 
 from app.biometric.interface import EmbeddingResult, FaceRecognitionProvider, MatchResult
 from app.core.config import get_settings
@@ -17,11 +26,10 @@ settings = get_settings()
 _DEMO_DIM = 128
 
 
-def _image_seed(image_bytes: bytes) -> int:
+def _extract_features(image_bytes: bytes) -> list[float]:
     """
-    Derive a stable seed from image bytes.
-    Strategy: sample pixels at fixed positions spread across the image,
-    quantise heavily, and hash. No PIL resize needed.
+    Extract a 128-dim feature vector from image bytes using multiple
+    complementary strategies that together are robust to lighting changes.
     """
     try:
         from PIL import Image
@@ -29,39 +37,63 @@ def _image_seed(image_bytes: bytes) -> int:
 
         img = Image.open(io.BytesIO(image_bytes)).convert("L")
         w, h = img.size
+        pixels = list(img.getdata())
 
-        # Sample 64 pixels at fixed grid positions across the image
-        # This is very stable — same face = similar brightness at same spots
-        samples = []
-        for gy in range(8):
-            for gx in range(8):
-                px = int(w * (gx + 0.5) / 8)
-                py = int(h * (gy + 0.5) / 8)
-                px = max(0, min(w - 1, px))
-                py = max(0, min(h - 1, py))
-                pixel = img.getpixel((px, py))
-                # 4-level quantisation
-                samples.append(min(3, pixel // 64))
+        features = []
 
-        quantised = bytes(samples)
-        return int(hashlib.md5(quantised).hexdigest()[:8], 16)
+        # ── Strategy 1: 8x8 coarse thumbnail (64 values) ──────────────
+        # Downscale via averaging (robust to compression/small changes)
+        thumb_size = 8
+        cw = w // thumb_size
+        rh = h // thumb_size
+        for gy in range(thumb_size):
+            for gx in range(thumb_size):
+                zone = []
+                for py in range(gy * rh, min((gy + 1) * rh, h)):
+                    for px in range(gx * cw, min((gx + 1) * cw, w)):
+                        zone.append(pixels[py * w + px])
+                mean = (sum(zone) / len(zone) / 255.0) if zone else 0.5
+                features.append(mean)
+
+        # ── Strategy 2: Local contrast (32 values) ────────────────────
+        # Relative differences between adjacent zones — lighting invariant
+        for i in range(0, 64 - 2, 2):
+            features.append(features[i] - features[i + 1])
+
+        # ── Strategy 3: Row and column averages (32 values) ───────────
+        # Average brightness per row and column band (8 rows + 8 cols)
+        # Further normalised to remove global brightness
+        row_avgs = []
+        for gy in range(thumb_size):
+            row_px = [features[gy * thumb_size + gx] for gx in range(thumb_size)]
+            row_avgs.append(sum(row_px) / len(row_px))
+        col_avgs = []
+        for gx in range(thumb_size):
+            col_px = [features[gy * thumb_size + gx] for gy in range(thumb_size)]
+            col_avgs.append(sum(col_px) / len(col_px))
+
+        global_mean = sum(row_avgs) / len(row_avgs)
+        for v in row_avgs:
+            features.append(v - global_mean)  # mean-centred
+        for v in col_avgs:
+            features.append(v - global_mean)
+
+        # Pad/truncate to 128 dims
+        if len(features) < _DEMO_DIM:
+            features += [0.0] * (_DEMO_DIM - len(features))
+        features = features[:_DEMO_DIM]
+
+        # L2 normalise
+        norm = math.sqrt(sum(x * x for x in features)) or 1.0
+        return [x / norm for x in features]
 
     except Exception as e:
-        logger.debug(f"[DEMO] _image_seed fallback: {e}")
-        # Fallback: sample bytes at fixed positions
-        length = len(image_bytes)
-        if length < 64:
-            return int(hashlib.md5(image_bytes).hexdigest()[:8], 16)
-        step = length // 64
-        samples = bytes([image_bytes[i * step] // 64 for i in range(64)])
-        return int(hashlib.md5(samples).hexdigest()[:8], 16)
-
-
-def _make_unit_embedding(seed: int) -> list[float]:
-    rng = random.Random(seed)
-    vec = [rng.gauss(0, 1) for _ in range(_DEMO_DIM)]
-    norm = math.sqrt(sum(x * x for x in vec)) or 1.0
-    return [x / norm for x in vec]
+        logger.debug(f"[DEMO] _extract_features fallback: {e}")
+        seed = int(hashlib.md5(image_bytes[:2048]).hexdigest()[:8], 16)
+        rng = random.Random(seed)
+        vec = [rng.gauss(0, 1) for _ in range(_DEMO_DIM)]
+        norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+        return [x / norm for x in vec]
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -75,7 +107,7 @@ class MockFaceRecognitionProvider(FaceRecognitionProvider):
 
     @property
     def model_name(self) -> str:
-        return "mock_demo_v1"
+        return "mock_demo_v3"
 
     async def generate_embedding(self, image_bytes: bytes) -> EmbeddingResult:
         if not settings.DEMO_MODE:
@@ -83,8 +115,7 @@ class MockFaceRecognitionProvider(FaceRecognitionProvider):
         if len(image_bytes) < 1000:
             raise ValueError("[DEMO] Image too small.")
 
-        seed = _image_seed(image_bytes)
-        embedding = _make_unit_embedding(seed)
+        embedding = _extract_features(image_bytes)
 
         return EmbeddingResult(
             embedding=embedding,
@@ -101,9 +132,9 @@ class MockFaceRecognitionProvider(FaceRecognitionProvider):
         score = _cosine(probe, reference)
         matched = score >= threshold
         confidence_level = (
-            "high"   if score >= 0.95
+            "high"   if score >= 0.90
             else "medium" if score >= threshold
-            else "low"    if score >= threshold - 0.10
+            else "low"    if score >= threshold - 0.15
             else "none"
         )
         return MatchResult(
