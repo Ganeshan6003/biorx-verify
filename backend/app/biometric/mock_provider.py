@@ -1,15 +1,12 @@
 """
 DEMO / DEVELOPMENT ONLY — Mock Face Recognition Provider
-
-Uses PIL to create a very coarse 8x8 thumbnail for a stable hash.
-No OpenCV, no GaussianBlur — maximum compatibility.
+Maximum compatibility — no external dependencies beyond stdlib.
 """
 
 import hashlib
 import logging
 import math
 import random
-import io
 
 from app.biometric.interface import EmbeddingResult, FaceRecognitionProvider, MatchResult
 from app.core.config import get_settings
@@ -22,44 +19,45 @@ _DEMO_DIM = 128
 
 def _image_seed(image_bytes: bytes) -> int:
     """
-    Derive a stable seed from image bytes using an extremely coarse
-    8x8 thumbnail with 4 grey levels. This is robust to JPEG
-    compression, minor lighting changes, and small pose differences.
+    Derive a stable seed from image bytes.
+    Strategy: sample pixels at fixed positions spread across the image,
+    quantise heavily, and hash. No PIL resize needed.
     """
     try:
         from PIL import Image
+        import io
 
-        # Open as greyscale
         img = Image.open(io.BytesIO(image_bytes)).convert("L")
-
-        # Crop to centre square
         w, h = img.size
-        min_dim = min(w, h)
-        left = (w - min_dim) // 2
-        top = (h - min_dim) // 2
-        img = img.crop((left, top, left + min_dim, top + min_dim))
 
-        # Resize to 8x8 using LANCZOS (acts as a blur naturally)
-        img = img.resize((8, 8), Image.LANCZOS)
+        # Sample 64 pixels at fixed grid positions across the image
+        # This is very stable — same face = similar brightness at same spots
+        samples = []
+        for gy in range(8):
+            for gx in range(8):
+                px = int(w * (gx + 0.5) / 8)
+                py = int(h * (gy + 0.5) / 8)
+                px = max(0, min(w - 1, px))
+                py = max(0, min(h - 1, py))
+                pixel = img.getpixel((px, py))
+                # 4-level quantisation
+                samples.append(min(3, pixel // 64))
 
-        # Extreme quantisation — only 4 levels (0,1,2,3)
-        # This makes the seed identical even if brightness shifts slightly
-        pixels = list(img.getdata())
-        quantised = bytes([min(3, p // 64) for p in pixels])
-
-        seed = int(hashlib.md5(quantised).hexdigest()[:8], 16)
-        return seed
+        quantised = bytes(samples)
+        return int(hashlib.md5(quantised).hexdigest()[:8], 16)
 
     except Exception as e:
         logger.debug(f"[DEMO] _image_seed fallback: {e}")
-        # Last resort: use a fixed offset slice of the image bytes
-        # This is less stable but always works
-        chunk = image_bytes[len(image_bytes)//4 : len(image_bytes)//4 + 1024]
-        return int(hashlib.md5(chunk).hexdigest()[:8], 16)
+        # Fallback: sample bytes at fixed positions
+        length = len(image_bytes)
+        if length < 64:
+            return int(hashlib.md5(image_bytes).hexdigest()[:8], 16)
+        step = length // 64
+        samples = bytes([image_bytes[i * step] // 64 for i in range(64)])
+        return int(hashlib.md5(samples).hexdigest()[:8], 16)
 
 
 def _make_unit_embedding(seed: int) -> list[float]:
-    """Generate a deterministic unit-normalised 128-dim embedding."""
     rng = random.Random(seed)
     vec = [rng.gauss(0, 1) for _ in range(_DEMO_DIM)]
     norm = math.sqrt(sum(x * x for x in vec)) or 1.0
