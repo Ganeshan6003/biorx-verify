@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (emailOrId: string, password: string) => {
     const { data } = await authApi.login(emailOrId, password);
-    Cookies.set("access_token", data.access_token, { expires: 1 / 48 });
+    Cookies.set("access_token", data.access_token, { expires: 1 / 3 }); // 8 hours
     Cookies.set("refresh_token", data.refresh_token, { expires: 7 });
     const me = await authApi.me();
     setUser(me.data);

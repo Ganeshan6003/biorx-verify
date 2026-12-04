@@ -55,14 +55,17 @@ api.interceptors.response.use(
           `${BASE_URL}/auth/refresh`,
           { refresh_token: rt }
         );
-        Cookies.set("access_token", data.access_token, { expires: 1 / 48 }); // 30 min
+        // Store with 8 hour expiry to match backend
+        Cookies.set("access_token", data.access_token, { expires: 1 / 3 }); // 8 hours
         Cookies.set("refresh_token", data.refresh_token, { expires: 7 });
         originalRequest.headers["Authorization"] = `Bearer ${data.access_token}`;
         return api(originalRequest);
       } catch {
         Cookies.remove("access_token");
         Cookies.remove("refresh_token");
-        window.location.href = "/login";
+        if (typeof window !== "undefined") {
+          window.location.href = "/login";
+        }
       }
     }
     return Promise.reject(error);
