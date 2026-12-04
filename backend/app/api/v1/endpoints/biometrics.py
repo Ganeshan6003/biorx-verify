@@ -254,21 +254,20 @@ async def search_by_face(
     if not templates:
         return {"matches": [], "total_enrolled": 0, "message": "No patients have biometric templates enrolled."}
 
-    # Compare probe against each template
+    # Compare probe against each template — show ALL results sorted by score
     matches = []
     for template in templates:
         try:
             stored = decrypt_embedding(template.embedding_encrypted)
             match = await provider.compare_embeddings(
-                probe.embedding, stored, threshold=settings.FACE_SIMILARITY_THRESHOLD
+                probe.embedding, stored, threshold=0.0  # threshold=0 to get all scores
             )
-            if match.similarity_score > 0.3:  # Only include plausible matches
-                matches.append({
-                    "patient_id": str(template.patient_id),
-                    "similarity_score": match.similarity_score,
-                    "confidence_level": match.confidence_level,
-                    "matched": match.matched,
-                })
+            matches.append({
+                "patient_id": str(template.patient_id),
+                "similarity_score": match.similarity_score,
+                "confidence_level": match.confidence_level,
+                "matched": match.similarity_score >= settings.FACE_SIMILARITY_THRESHOLD,
+            })
         except Exception:
             continue
 

@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     # Biometric
     BIOMETRIC_ENCRYPTION_KEY: str = ""
-    FACE_SIMILARITY_THRESHOLD: float = 0.80
+    FACE_SIMILARITY_THRESHOLD: float = 0.60  # Lowered for demo stability
 
     # Demo mode
     DEMO_MODE: bool = True
