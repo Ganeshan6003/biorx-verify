@@ -50,7 +50,6 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# Allow all origins in demo mode so any deployed frontend can connect
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -76,11 +75,13 @@ async def health():
     return {"status": "ok", "demo_mode": settings.DEMO_MODE, "env": settings.APP_ENV}
 
 
+# Always show full traceback so we can debug on Render
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    if settings.DEBUG:
-        import traceback
-        detail = traceback.format_exc()
-    else:
-        detail = "An unexpected error occurred."
-    return JSONResponse(status_code=500, content={"detail": detail})
+    import traceback
+    detail = traceback.format_exc()
+    print(f"[BioRx ERROR] {detail}")  # logs to Render console
+    return JSONResponse(
+        status_code=500,
+        content={"detail": detail[:2000]}  # return first 2000 chars of traceback
+    )
