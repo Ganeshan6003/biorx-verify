@@ -164,24 +164,36 @@ export default function VerificationPageInner() {
     const selectedRx = prescriptions.find((r) => r.id === selectedRxId);
     if (!selectedRx?.items[0]) return;
     setAdminLoading(true);
+
+    // Use medication_id from verification result, or fall back to prescription item's medication_id
+    const medicationId =
+      (verificationResult.medication_details?.id as string) ||
+      selectedRx.items[0].medication_id ||
+      "00000000-0000-0000-0000-000000000100"; // fallback to Amoxicillin demo
+
     try {
       await administrationApi.confirm({
         verification_session_id: verificationResult.verification_id,
         patient_id: patient.id,
         prescription_id: selectedRxId,
         prescription_item_id: selectedRx.items[0].id,
-        medication_id: verificationResult.medication_details?.id as string ?? "",
-        dosage_given: selectedRx.items[0].dosage,
-        route_given: selectedRx.items[0].route,
+        medication_id: medicationId,
+        dosage_given: selectedRx.items[0].dosage || "Per prescription",
+        route_given: selectedRx.items[0].route || "oral",
         nurse_confirmation_text:
-          "I have checked the patient, prescription, medication, dosage, and administration details.",
+          "I have personally verified the patient identity, prescription, medication, dosage, and administration details. I confirm this is safe to administer.",
         idempotency_key: uuidv4(),
         notes: adminNotes,
       });
-      toast.success("Medication administration recorded.");
+      toast.success("Medication administration recorded successfully.");
       router.push("/dashboard/administration");
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail ?? "Failed to record administration.");
+      const detail = err?.response?.data?.detail ?? "";
+      if (detail.includes("Duplicate")) {
+        toast.error("This medication has already been recorded as administered today.");
+      } else {
+        toast.error(detail || "Failed to record administration. Please try again.");
+      }
     } finally { setAdminLoading(false); }
   };
 

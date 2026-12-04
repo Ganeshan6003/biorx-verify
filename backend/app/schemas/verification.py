@@ -37,7 +37,7 @@ class AdministrationConfirmRequest(BaseModel):
     patient_id: str
     prescription_id: str
     prescription_item_id: Optional[str] = None
-    medication_id: str
+    medication_id: Optional[str] = None
     batch_id: Optional[str] = None
     dosage_given: str
     route_given: str
