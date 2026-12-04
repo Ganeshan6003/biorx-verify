@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { PatientQRCode } from "@/components/ui/PatientQRCode";
 import { patientApi, prescriptionApi } from "@/services/api";
+import { patientService, prescriptionService } from "@/services/dataService";
 import type { Patient, PatientAllergy, Prescription } from "@/types";
 import { formatDate } from "@/utils/format";
 import { Fingerprint, FileText, AlertTriangle, User, QrCode } from "lucide-react";
@@ -27,14 +28,14 @@ export default function PatientProfilePage() {
   useEffect(() => {
     if (!id) return;
     Promise.all([
-      patientApi.get(id),
-      patientApi.getAllergies(id),
-      prescriptionApi.list({ patient_id: id }),
+      patientService.get(id),
+      patientService.getAllergies(id),
+      prescriptionService.list({ patient_id: id }),
     ])
       .then(([p, a, rx]) => {
-        setPatient(p.data);
-        setAllergies(a.data);
-        setPrescriptions(rx.data);
+        setPatient(p);
+        setAllergies(a);
+        setPrescriptions(Array.isArray(rx) ? rx : []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));

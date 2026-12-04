@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/Select";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { prescriptionApi, patientApi } from "@/services/api";
+import { prescriptionService, patientService } from "@/services/dataService";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Plus, Trash2, Search } from "lucide-react";
@@ -76,9 +77,9 @@ export default function NewPrescriptionPage() {
   // Pre-load patient from URL param
   useEffect(() => {
     if (!prePatientId) return;
-    patientApi.get(prePatientId).then((r) => {
-      setSelectedPatient(r.data);
-      setValue("patient_uuid", r.data.id);
+    patientService.get(prePatientId).then((p) => {
+      setSelectedPatient(p);
+      setValue("patient_uuid", p.id);
     }).catch(() => {});
   }, [prePatientId, setValue]);
 
@@ -86,16 +87,15 @@ export default function NewPrescriptionPage() {
     if (!patientSearch.trim()) return;
     setSearching(true);
     try {
-      // try direct UUID first
-      const r = await patientApi.get(patientSearch.trim());
-      setSelectedPatient(r.data);
-      setValue("patient_uuid", r.data.id);
+      const r = await patientService.get(patientSearch.trim());
+      setSelectedPatient(r);
+      setValue("patient_uuid", r.id);
     } catch {
       try {
-        const r = await patientApi.list({ search: patientSearch.trim(), limit: 1 });
-        if (r.data.length > 0) {
-          setSelectedPatient(r.data[0]);
-          setValue("patient_uuid", r.data[0].id);
+        const results = await patientService.list({ search: patientSearch.trim() });
+        if (results.length > 0) {
+          setSelectedPatient(results[0]);
+          setValue("patient_uuid", results[0].id);
         } else {
           toast.error("Patient not found.");
         }
@@ -108,17 +108,17 @@ export default function NewPrescriptionPage() {
   const onSubmit = async (data: FormData) => {
     setError(null);
     try {
-      const res = await prescriptionApi.create({
+      const res = await prescriptionService.create({
         patient_id: data.patient_uuid,
-        hospital_id: user?.hospital_id ?? "00000000-0000-0000-0000-000000000001",
+        hospital_id: user?.hospital_id ?? "default",
         diagnosis: data.diagnosis,
         notes: data.notes,
         start_date: data.start_date,
         end_date: data.end_date || undefined,
         items: data.items,
       });
-      toast.success(`Prescription ${res.data.prescription_number} created.`);
-      router.push(`/dashboard/prescriptions/${res.data.id}`);
+      toast.success(`Prescription ${res.prescription_number} created.`);
+      router.push(`/dashboard/prescriptions/${res.id}`);
     } catch (err: any) {
       setError(err?.response?.data?.detail ?? "Failed to create prescription.");
     }
@@ -174,7 +174,7 @@ export default function NewPrescriptionPage() {
                   { name: "Ravi Nair",    id: "00000000-0000-0000-0000-000000000202" },
                 ].map((p) => (
                   <button key={p.id} type="button"
-                    onClick={() => patientApi.get(p.id).then(r => { setSelectedPatient(r.data); setValue("patient_uuid", r.data.id); }).catch(() => {})}
+                    onClick={() => patientService.get(p.id).then(r => { setSelectedPatient(r); setValue("patient_uuid", r.id); }).catch(() => {})}
                     className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs hover:border-blue-400 hover:bg-blue-50 transition-colors">
                     {p.name}
                   </button>

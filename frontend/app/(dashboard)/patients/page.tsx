@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { patientApi } from "@/services/api";
+import { patientService } from "@/services/dataService";
 import type { Patient } from "@/types";
 import { Search, UserPlus, Eye, Fingerprint, QrCode } from "lucide-react";
 import { formatDate } from "@/utils/format";
@@ -19,9 +20,9 @@ export default function PatientsPage() {
 
   const fetchPatients = (q?: string) => {
     setLoading(true);
-    patientApi
-      .list({ search: q, limit: 100 })
-      .then((r) => setPatients(r.data))
+    patientService
+      .list({ search: q })
+      .then((data) => setPatients(data))
       .catch(() => {})
       .finally(() => setLoading(false));
   };

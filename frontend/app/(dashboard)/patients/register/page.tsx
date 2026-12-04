@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Alert } from "@/components/ui/Alert";
-import { patientApi } from "@/services/api";
+import { patientService } from "@/services/dataService";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -45,14 +45,14 @@ export default function RegisterPatientPage() {
   const onSubmit = async (data: FormData) => {
     setError(null);
     try {
-      const res = await patientApi.create({
+      const res = await patientService.create({
         ...data,
-        hospital_id: user?.hospital_id ?? "00000000-0000-0000-0000-000000000001",
+        hospital_id: user?.hospital_id ?? "default",
       });
-      toast.success(`Patient registered: ${res.data.patient_id}`);
-      router.push(`/dashboard/patients/${res.data.id}`);
+      toast.success(`Patient registered: ${res.patient_id}`);
+      router.push(`/dashboard/patients/${res.id}`);
     } catch (err: any) {
-      setError(err?.response?.data?.detail ?? "Registration failed.");
+      setError(err?.message ?? err?.response?.data?.detail ?? "Registration failed.");
     }
   };
 

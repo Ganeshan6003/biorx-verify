@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { prescriptionApi } from "@/services/api";
+import { prescriptionService } from "@/services/dataService";
 import type { Prescription } from "@/types";
 import { formatDate } from "@/utils/format";
 import { Plus, Eye } from "lucide-react";
@@ -25,8 +26,8 @@ export default function PrescriptionsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    prescriptionApi.list({ status: "active" })
-      .then((r) => setPrescriptions(r.data))
+    prescriptionService.list({ status: "active" })
+      .then((data) => setPrescriptions(data))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
