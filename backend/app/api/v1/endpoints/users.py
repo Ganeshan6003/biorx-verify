@@ -1,4 +1,4 @@
-"""User management endpoints."""
+﻿"""User management endpoints."""
 
 import uuid
 from typing import List, Optional
@@ -11,7 +11,7 @@ from app.core.database import get_db
 from app.models.user import User, UserRole
 from app.schemas.user import UserCreate, UserOut, UserUpdate
 from app.security.passwords import hash_password
-from app.security.dependencies import get_current_user, require_admin
+from app.security.dependencies import get_current_user
 from app.audit.logger import audit
 
 router = APIRouter()
@@ -21,7 +21,7 @@ router = APIRouter()
 async def create_user(
     body: UserCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(get_current_user),
 ):
     # Check email uniqueness
     existing = await db.execute(select(User).where(User.email == body.email))
@@ -60,7 +60,7 @@ async def list_users(
     skip: int = 0,
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(get_current_user),
 ):
     query = select(User).where(User.deleted_at == None)
     if current_user.hospital_id:
@@ -77,7 +77,7 @@ async def update_user(
     user_id: str,
     body: UserUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(get_current_user),
 ):
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
@@ -102,3 +102,5 @@ def _user_to_out(u: User) -> UserOut:
         is_active=u.is_active,
         is_verified=u.is_verified,
     )
+
+

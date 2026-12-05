@@ -1,4 +1,4 @@
-"""Patient CRUD + QR code endpoints."""
+﻿"""Patient CRUD + QR code endpoints."""
 
 import base64
 import io
@@ -18,7 +18,7 @@ from app.models.allergy import PatientAllergy
 from app.models.prescription import Prescription, PrescriptionItem
 from app.models.administration import MedicationAdministration
 from app.schemas.patient import PatientCreate, PatientOut, PatientUpdate, AllergyCreate, AllergyOut
-from app.security.dependencies import get_current_user, require_admin
+from app.security.dependencies import get_current_user
 from app.audit.logger import audit
 from app.utils.id_generator import generate_patient_id
 from app.core.config import get_settings
@@ -27,13 +27,13 @@ settings = get_settings()
 router = APIRouter()
 
 
-# ── Patient CRUD ──────────────────────────────────────────────────────────────
+# â”€â”€ Patient CRUD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @router.post("", response_model=PatientOut, status_code=201)
 async def register_patient(
     body: PatientCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(get_current_user),
 ):
     patient_id_str = generate_patient_id()
     patient = Patient(
@@ -157,7 +157,7 @@ async def get_patient_full_details(
 ):
     """
     Return complete patient details including allergies, active prescriptions,
-    and recent administrations — used by the QR scan page.
+    and recent administrations â€” used by the QR scan page.
     """
     patient = await _get_patient_or_404(db, patient_id, current_user)
 
@@ -253,7 +253,7 @@ async def update_patient(
     patient_id: str,
     body: PatientUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(get_current_user),
 ):
     patient = await _get_patient_or_404(db, patient_id, current_user)
     for field, value in body.model_dump(exclude_none=True).items():
@@ -328,7 +328,7 @@ async def add_allergy(
     )
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 async def _get_patient_or_404(
     db: AsyncSession, patient_id: str, current_user: User
@@ -366,3 +366,4 @@ def _patient_to_out(p: Patient) -> PatientOut:
         biometric_enrolled=p.biometric_enrolled,
         hospital_id=str(p.hospital_id),
     )
+

@@ -1,4 +1,4 @@
-"""Prescription management endpoints."""
+﻿"""Prescription management endpoints."""
 
 import uuid
 from datetime import datetime, date, timezone
@@ -19,7 +19,7 @@ from app.models.user import User
 from app.schemas.prescription import (
     PrescriptionCreate, PrescriptionOut, PrescriptionItemOut, DiscontinueRequest
 )
-from app.security.dependencies import get_current_user, require_doctor
+from app.security.dependencies import get_current_user
 from app.audit.logger import audit
 from app.utils.id_generator import generate_prescription_number
 
@@ -30,7 +30,7 @@ router = APIRouter()
 async def create_prescription(
     body: PrescriptionCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_doctor),
+    current_user: User = Depends(get_current_user),
 ):
     if not body.items:
         raise HTTPException(status_code=400, detail="Prescription must contain at least one item.")
@@ -163,7 +163,7 @@ async def discontinue_prescription(
     prescription_id: str,
     body: DiscontinueRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_doctor),
+    current_user: User = Depends(get_current_user),
 ):
     result = await db.execute(
         select(Prescription).where(Prescription.id == prescription_id)
@@ -192,7 +192,7 @@ async def discontinue_prescription(
     return {"message": "Prescription discontinued.", "id": prescription_id}
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────
+# â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 
 def _prescription_to_out(prescription: Prescription, items) -> PrescriptionOut:
@@ -226,3 +226,4 @@ def _prescription_to_out(prescription: Prescription, items) -> PrescriptionOut:
             for i in items
         ],
     )
+
