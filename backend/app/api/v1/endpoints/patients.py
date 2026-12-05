@@ -36,12 +36,21 @@ async def register_patient(
     current_user: User = Depends(get_current_user),
 ):
     patient_id_str = generate_patient_id()
+
+    # Auto-generate unique identifiers to avoid duplicate key errors
+    import random, string
+    def rand_suffix(n=6):
+        return ''.join(random.choices(string.ascii_uppercase + string.digits, k=n))
+
+    hrn = body.hospital_registration_number or f"HRN-{rand_suffix()}"
+    mrn = body.medical_record_number or f"MRN-{rand_suffix()}"
+
     patient = Patient(
         id=uuid.uuid4(),
         patient_id=patient_id_str,
         hospital_id=uuid.UUID(body.hospital_id),
-        medical_record_number=body.medical_record_number,
-        hospital_registration_number=body.hospital_registration_number,
+        medical_record_number=mrn,
+        hospital_registration_number=hrn,
         full_name=body.full_name,
         date_of_birth=body.date_of_birth,
         gender=body.gender,
