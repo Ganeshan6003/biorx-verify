@@ -47,12 +47,12 @@ export default function RegisterPatientPage() {
     try {
       const res = await patientService.create({
         ...data,
-        hospital_id: user?.hospital_id ?? "default",
+        hospital_id: user?.hospital_id ?? "00000000-0000-0000-0000-000000000001",
       });
       toast.success(`Patient registered: ${res.patient_id}`);
       router.push(`/dashboard/patients/${res.id}`);
     } catch (err: any) {
-      setError(err?.message ?? err?.response?.data?.detail ?? "Registration failed.");
+      setError(err?.response?.data?.detail ?? err?.message ?? "Registration failed.");
     }
   };
 

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -110,7 +110,7 @@ export default function NewPrescriptionPage() {
     try {
       const res = await prescriptionService.create({
         patient_id: data.patient_uuid,
-        hospital_id: user?.hospital_id ?? "default",
+        hospital_id: user?.hospital_id ?? "00000000-0000-0000-0000-000000000001",
         diagnosis: data.diagnosis,
         notes: data.notes,
         start_date: data.start_date,
@@ -132,7 +132,7 @@ export default function NewPrescriptionPage() {
           <h3 className="text-sm font-semibold text-slate-700 mb-3">Select Patient *</h3>
           <div className="flex gap-2">
             <Input
-              placeholder="Search by name, Patient ID or MRN…"
+              placeholder="Search by name, Patient ID or MRNâ€¦"
               value={patientSearch}
               onChange={(e) => setPatientSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && searchPatient()}
@@ -150,7 +150,7 @@ export default function NewPrescriptionPage() {
                   {selectedPatient.full_name.replace("[DEMO] ", "")}
                 </p>
                 <p className="text-xs text-blue-700">
-                  {selectedPatient.patient_id} · MRN: {selectedPatient.medical_record_number}
+                  {selectedPatient.patient_id} Â· MRN: {selectedPatient.medical_record_number}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -283,3 +283,4 @@ export default function NewPrescriptionPage() {
     </DashboardShell>
   );
 }
+
